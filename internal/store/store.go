@@ -19,3 +19,6 @@ func Root() (string, error) {
 	}
 	return filepath.Join(local, "jvm"), nil
 }
+
+// DefaultLink is the junction to the version that new terminals start on.
+func DefaultLink(root string) string { return filepath.Join(root, "default") }

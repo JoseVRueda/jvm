@@ -28,8 +28,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	}
 	root.AddCommand(distrosCommand(), lsRemoteCommand(), ltsCommand(),
 		installCommand(), lsCommand(), uninstallCommand(),
-		envCommand(), useCommand(), currentCommand())
+		envCommand(), useCommand(), currentCommand(),
+		defaultCommand(), setupCommand(), doctorCommand())
 	root.SetArgs(args)
+	root.SetIn(stdin)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 

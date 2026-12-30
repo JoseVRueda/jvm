@@ -57,14 +57,14 @@ func envCommand() *cobra.Command {
 // startingJDK is what a new terminal starts on: the default version, else the
 // Java it already had. It is empty when there is neither.
 func startingJDK(root string) string {
-	for _, dir := range []string{filepath.Join(root, "default"), os.Getenv("JAVA_HOME")} {
+	for _, dir := range []string{store.DefaultLink(root), os.Getenv("JAVA_HOME")} {
 		if dir == "" {
 			continue
 		}
 		// Following a junction of jvm now means that changing it later does
 		// not change this terminal.
 		if target, err := os.Readlink(dir); err == nil &&
-			(store.IsSession(root, dir) || dir == filepath.Join(root, "default")) {
+			(store.IsSession(root, dir) || dir == store.DefaultLink(root)) {
 			dir = target
 		}
 		if _, err := os.Stat(filepath.Join(dir, "bin", "java.exe")); err == nil && filepath.IsAbs(dir) {

@@ -70,29 +70,38 @@ func use(cmd *cobra.Command, wanted spec.Spec, install string, quiet bool) error
 	if err != nil {
 		return err
 	}
-	installed, err := store.List(root)
+	jdk, err := newestInstalled(root, wanted, install)
 	if err != nil {
 		return err
 	}
-	distro := cmp.Or(wanted.Distro, spec.DefaultDistro)
-	for _, jdk := range installed { // newest first
-		if jdk.Broken || jdk.Distro != distro || !wanted.Matches(spec.Candidate{Version: jdk.Version, LTS: jdk.LTS}) {
-			continue
-		}
-		dir := store.Dir(root, jdk.Distro, jdk.Version)
-		if quiet && sameFolder(session, dir) {
-			return nil
-		}
-		if err := os.MkdirAll(filepath.Dir(session), 0o755); err != nil {
-			return err
-		}
-		if err := store.SetJunction(session, dir); err != nil {
-			return err
-		}
-		fmt.Fprintf(cmd.OutOrStdout(), "Using %s\n", name(jdk))
+	dir := store.Dir(root, jdk.Distro, jdk.Version)
+	if quiet && sameFolder(session, dir) {
 		return nil
 	}
-	return fmt.Errorf("that version of %s is not installed; run: %s", distro, install)
+	if err := os.MkdirAll(filepath.Dir(session), 0o755); err != nil {
+		return err
+	}
+	if err := store.SetJunction(session, dir); err != nil {
+		return err
+	}
+	fmt.Fprintf(cmd.OutOrStdout(), "Using %s\n", name(jdk))
+	return nil
+}
+
+// newestInstalled returns the newest installed JDK that matches and works.
+// install is the command that would get one.
+func newestInstalled(root string, wanted spec.Spec, install string) (store.Installed, error) {
+	installed, err := store.List(root)
+	if err != nil {
+		return store.Installed{}, err
+	}
+	distro := cmp.Or(wanted.Distro, spec.DefaultDistro)
+	for _, jdk := range installed { // newest first
+		if !jdk.Broken && jdk.Distro == distro && wanted.Matches(spec.Candidate{Version: jdk.Version, LTS: jdk.LTS}) {
+			return jdk, nil
+		}
+	}
+	return store.Installed{}, fmt.Errorf("that version of %s is not installed; run: %s", distro, install)
 }
 
 func sameFolder(a, b string) bool {

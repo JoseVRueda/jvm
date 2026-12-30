@@ -103,11 +103,9 @@ func readDirs(dir string) ([]string, error) {
 	return names, nil
 }
 
-func defaultLink(root string) string { return filepath.Join(root, "default") }
-
 // IsDefault reports whether the default junction points to the JDK.
 func IsDefault(root string, jdk Installed) bool {
-	target, err := os.Stat(defaultLink(root))
+	target, err := os.Stat(DefaultLink(root))
 	if err != nil {
 		return false
 	}
@@ -152,7 +150,7 @@ func Remove(root string, jdk Installed) error {
 
 	var leftovers []error
 	if wasDefault {
-		leftovers = append(leftovers, os.Remove(defaultLink(root)))
+		leftovers = append(leftovers, os.Remove(DefaultLink(root)))
 	}
 	leftovers = append(leftovers, removeAll(trash))
 	if err := errors.Join(leftovers...); err != nil {
