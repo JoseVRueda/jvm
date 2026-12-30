@@ -71,8 +71,13 @@ func (s Spec) Matches(c Candidate) bool {
 	case LTS:
 		return c.LTS
 	}
-	for i, n := range s.Version.numbers {
-		if c.Version.number(i) != n {
+	// A build belongs to one release, so with it no number is left open.
+	length := len(s.Version.numbers)
+	if s.Version.hasBuild {
+		length = max(length, len(c.Version.numbers))
+	}
+	for i := range length {
+		if c.Version.number(i) != s.Version.number(i) {
 			return false
 		}
 	}
