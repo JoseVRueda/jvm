@@ -104,6 +104,13 @@ func TestOutput(t *testing.T) {
 			[]string{"ls-remote", "21.0.5"},
 			lines("  21  21.0.5+11  LTS"),
 		},
+		{
+			[]string{"lts"},
+			lines(
+				"  25  25.0.5.1+2   LTS (latest)",
+				"  21  21.0.13.1+2  LTS",
+			),
+		},
 	}
 	for _, tt := range tests {
 		stdout, stderr, code, _ := run(t, tt.args...)
@@ -123,6 +130,7 @@ func TestDistroSelection(t *testing.T) {
 		{[]string{"ls-remote", "--distro", "zulu"}, "zulu"},
 		{[]string{"ls-remote", "zulu@21"}, "zulu"},
 		{[]string{"ls-remote", "zulu@21", "--distro", "ZULU"}, "zulu"},
+		{[]string{"lts", "--distro", "zulu"}, "zulu"},
 	} {
 		_, stderr, code, queries := run(t, tt.args...)
 		if code != 0 || len(queries) == 0 || !strings.Contains(queries[0], "distribution="+tt.distro) {
