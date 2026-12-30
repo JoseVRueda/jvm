@@ -1,0 +1,51 @@
+// Package cli implements the jvm commands.
+package cli
+
+import (
+	"cmp"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/spf13/cobra"
+
+	"github.com/JoseVRueda/jvm/internal/foojay"
+	"github.com/JoseVRueda/jvm/internal/store"
+)
+
+// Run executes a command line and returns the process exit code.
+func Run(args []string, stdout, stderr io.Writer) int {
+	root := &cobra.Command{
+		Use:               "jvm",
+		Short:             "Java version manager for Windows",
+		SilenceUsage:      true,
+		SilenceErrors:     true,
+		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
+	}
+	root.AddCommand(distrosCommand())
+	root.SetArgs(args)
+	root.SetOut(stdout)
+	root.SetErr(stderr)
+
+	if err := root.Execute(); err != nil {
+		fmt.Fprintf(stderr, "jvm: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+// newClient builds the catalog client. JVM_API_URL replaces the endpoint.
+func newClient(cmd *cobra.Command) (*foojay.Client, error) {
+	root, err := store.Root()
+	if err != nil {
+		return nil, err
+	}
+	return &foojay.Client{
+		BaseURL:  cmp.Or(os.Getenv("JVM_API_URL"), foojay.DefaultBaseURL),
+		CacheDir: filepath.Join(root, "cache", "catalog"),
+		Warn: func(message string) {
+			fmt.Fprintf(cmd.ErrOrStderr(), "jvm: warning: %s\n", message)
+		},
+	}, nil
+}
