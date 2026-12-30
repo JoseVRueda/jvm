@@ -64,6 +64,46 @@ func TestOutput(t *testing.T) {
 				"  zulu     Zulu",
 			),
 		},
+		{
+			[]string{"ls-remote"},
+			lines(
+				"  27  27.0.1.1+4",
+				"  25  25.0.5.1+2   LTS (latest)",
+				"  21  21.0.13.1+2  LTS",
+			),
+		},
+		{
+			[]string{"ls-remote", "--lts"},
+			lines(
+				"  25  25.0.5.1+2   LTS (latest)",
+				"  21  21.0.13.1+2  LTS",
+			),
+		},
+		{
+			[]string{"ls-remote", "lts"},
+			lines("  25  25.0.5.1+2  LTS (latest)"),
+		},
+		{
+			[]string{"ls-remote", "latest"},
+			lines("  27  27.0.1.1+4"),
+		},
+		{
+			[]string{"ls-remote", "21"},
+			lines("  21  21.0.13.1+2  LTS"),
+		},
+		{
+			[]string{"ls-remote", "21", "--all"},
+			lines(
+				"  21  21.0.13.1+2  LTS",
+				"  21  21.0.13+9    LTS",
+				"  21  21.0.5+11    LTS",
+			),
+		},
+		{
+			// An exact version is rarely the newest of its major.
+			[]string{"ls-remote", "21.0.5"},
+			lines("  21  21.0.5+11  LTS"),
+		},
 	}
 	for _, tt := range tests {
 		stdout, stderr, code, _ := run(t, tt.args...)
@@ -74,11 +114,33 @@ func TestOutput(t *testing.T) {
 	}
 }
 
+func TestDistroSelection(t *testing.T) {
+	for _, tt := range []struct {
+		args   []string
+		distro string
+	}{
+		{[]string{"ls-remote"}, "temurin"},
+		{[]string{"ls-remote", "--distro", "zulu"}, "zulu"},
+		{[]string{"ls-remote", "zulu@21"}, "zulu"},
+		{[]string{"ls-remote", "zulu@21", "--distro", "ZULU"}, "zulu"},
+	} {
+		_, stderr, code, queries := run(t, tt.args...)
+		if code != 0 || len(queries) == 0 || !strings.Contains(queries[0], "distribution="+tt.distro) {
+			t.Errorf("jvm %s: code %d, queries %v, stderr %q", strings.Join(tt.args, " "), code, queries, stderr)
+		}
+	}
+}
+
 func TestErrors(t *testing.T) {
 	for _, tt := range []struct {
 		args    []string
 		message string
 	}{
+		{[]string{"ls-remote", "19"}, "no versions"},
+		{[]string{"ls-remote", "abc"}, "invalid version"},
+		{[]string{"ls-remote", "zulu@21", "--distro", "temurin"}, "two distributions"},
+		{[]string{"ls-remote", "--distro", "graalvm_ce17"}, "not supported"},
+		{[]string{"ls-remote", "21", "22"}, "arg"},
 		{[]string{"nope"}, "unknown command"},
 	} {
 		stdout, stderr, code, _ := run(t, tt.args...)
