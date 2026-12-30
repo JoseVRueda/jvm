@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"syscall"
 
 	"github.com/spf13/cobra"
@@ -17,11 +18,27 @@ import (
 	"github.com/JoseVRueda/jvm/internal/store"
 )
 
+// Version is set when a release is built.
+var Version string
+
+// buildVersion is Version, or what Go recorded in the executable, which is how
+// go install tells which release it built.
+func buildVersion() string {
+	if Version != "" {
+		return Version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return "dev"
+}
+
 // Run executes a command line and returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	root := &cobra.Command{
 		Use:               "jvm",
 		Short:             "Java version manager for Windows",
+		Version:           buildVersion(),
 		SilenceUsage:      true,
 		SilenceErrors:     true,
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},

@@ -36,7 +36,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Build
-        run: go build -trimpath -ldflags "-s -w" -o jvm.exe .
+        run: go build -trimpath -ldflags "-s -w -X github.com/JoseVRueda/jvm/internal/cli.Version=$env:GITHUB_REF_NAME" -o jvm.exe .
         env:
           GOOS: windows
           GOARCH: amd64
