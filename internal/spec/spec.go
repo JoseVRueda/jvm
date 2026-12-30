@@ -26,7 +26,10 @@ type Spec struct {
 	Version Version // zero when Alias is set
 }
 
-var distroPattern = regexp.MustCompile(`^[a-z0-9_]+$`)
+var (
+	distroPattern = regexp.MustCompile(`^[a-z0-9_]+$`)
+	legacyPattern = regexp.MustCompile(`^1\.[2-9]([.+]|$)`)
+)
 
 // Parse parses "[distro@](version|lts|latest)".
 func Parse(input string) (Spec, error) {
@@ -39,6 +42,11 @@ func Parse(input string) (Spec, error) {
 			return Spec{}, invalid
 		}
 		s.Distro, rest = distro, version
+	}
+
+	// Older tools write Java 8 as 1.8.
+	if legacyPattern.MatchString(rest) {
+		rest = strings.TrimPrefix(rest, "1.")
 	}
 
 	switch rest {
