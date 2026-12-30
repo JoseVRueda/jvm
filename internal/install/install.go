@@ -18,6 +18,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/JoseVRueda/jvm/internal/store"
 )
 
 // Request describes one installation.
@@ -97,7 +99,7 @@ func Install(ctx context.Context, r Request) error {
 			return err
 		}
 	}
-	return os.Rename(home, r.Dest)
+	return store.Rename(home, r.Dest)
 }
 
 // checksum returns the expected checksum, empty when there is none.

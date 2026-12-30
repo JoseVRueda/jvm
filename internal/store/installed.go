@@ -120,7 +120,7 @@ func Remove(root string, jdk Installed) error {
 		return err
 	}
 	defer os.RemoveAll(trash)
-	if err := os.Rename(Dir(root, jdk.Distro, jdk.Version), filepath.Join(trash, "jdk")); err != nil {
+	if err := Rename(Dir(root, jdk.Distro, jdk.Version), filepath.Join(trash, "jdk")); err != nil {
 		return fmt.Errorf("cannot remove %s@%s, is it in use? %w", jdk.Distro, jdk.Version, err)
 	}
 
