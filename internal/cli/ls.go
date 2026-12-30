@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -31,6 +32,7 @@ func lsCommand() *cobra.Command {
 			for _, jdk := range installed {
 				width = max(width, len(name(jdk)))
 			}
+			home := os.Getenv("JAVA_HOME")
 			for _, jdk := range installed {
 				note := ""
 				if jdk.LTS {
@@ -39,7 +41,11 @@ func lsCommand() *cobra.Command {
 				if jdk.Broken {
 					note = "broken link"
 				}
-				line := fmt.Sprintf("  %-*s  %s", width, name(jdk), note)
+				mark := " "
+				if home != "" && sameFolder(home, store.Dir(root, jdk.Distro, jdk.Version)) {
+					mark = "*"
+				}
+				line := fmt.Sprintf("%s %-*s  %s", mark, width, name(jdk), note)
 				fmt.Fprintln(cmd.OutOrStdout(), strings.TrimRight(line, " "))
 			}
 			return nil

@@ -15,6 +15,9 @@ import (
 // VersionFile names the file that pins the version of a project.
 const VersionFile = ".java-version"
 
+// ErrNoVersionFile means that no folder has a VersionFile.
+var ErrNoVersionFile = errors.New("no version given and no " + VersionFile + " file")
+
 // FindVersionFile reads the VersionFile of dir or of its closest parent that has
 // one, and returns the spec and the path of the file.
 func FindVersionFile(dir string) (Spec, string, error) {
@@ -34,7 +37,7 @@ func FindVersionFile(dir string) (Spec, string, error) {
 		}
 		parent := filepath.Dir(current)
 		if parent == current {
-			return Spec{}, "", fmt.Errorf("no version given and no %s file in %s or its parents", VersionFile, dir)
+			return Spec{}, "", fmt.Errorf("%w in %s or its parents", ErrNoVersionFile, dir)
 		}
 		current = parent
 	}

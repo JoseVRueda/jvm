@@ -27,7 +27,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
 	root.AddCommand(distrosCommand(), lsRemoteCommand(), ltsCommand(),
-		installCommand(), lsCommand(), uninstallCommand())
+		installCommand(), lsCommand(), uninstallCommand(),
+		envCommand(), useCommand(), currentCommand())
 	root.SetArgs(args)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
