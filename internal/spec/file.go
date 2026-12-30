@@ -1,12 +1,15 @@
 package spec
 
 import (
+	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf16"
 )
 
 // VersionFile names the file that pins the version of a project.
@@ -19,7 +22,7 @@ func FindVersionFile(dir string) (Spec, string, error) {
 		path := filepath.Join(current, VersionFile)
 		data, err := os.ReadFile(path)
 		if err == nil {
-			line, _, _ := strings.Cut(strings.TrimSpace(strings.TrimPrefix(string(data), "\ufeff")), "\n")
+			line, _, _ := strings.Cut(strings.TrimSpace(decodeText(data)), "\n")
 			s, err := Parse(line)
 			if err != nil {
 				return Spec{}, "", fmt.Errorf("%s: %w", path, err)
@@ -35,4 +38,23 @@ func FindVersionFile(dir string) (Spec, string, error) {
 		}
 		current = parent
 	}
+}
+
+// decodeText reads UTF-8 or, as Windows PowerShell 5.1 writes it, UTF-16. The
+// byte order mark is removed.
+func decodeText(data []byte) string {
+	var order binary.ByteOrder
+	switch {
+	case bytes.HasPrefix(data, []byte{0xff, 0xfe}):
+		order = binary.LittleEndian
+	case bytes.HasPrefix(data, []byte{0xfe, 0xff}):
+		order = binary.BigEndian
+	default:
+		return strings.TrimPrefix(string(data), "\ufeff")
+	}
+	units := make([]uint16, len(data)/2-1)
+	for i := range units {
+		units[i] = order.Uint16(data[2*i+2:])
+	}
+	return string(utf16.Decode(units))
 }

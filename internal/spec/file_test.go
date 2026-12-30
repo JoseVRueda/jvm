@@ -33,3 +33,19 @@ func TestFindVersionFileMissing(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// Windows PowerShell 5.1 writes UTF-16 when redirecting to a file.
+func TestFindVersionFileUTF16(t *testing.T) {
+	for name, data := range map[string][]byte{
+		"little endian": {0xff, 0xfe, '2', 0, '1', 0, '\r', 0, '\n', 0},
+		"big endian":    {0xfe, 0xff, 0, '2', 0, '1', 0, '\n'},
+	} {
+		dir := t.TempDir()
+		os.WriteFile(filepath.Join(dir, VersionFile), data, 0o644)
+
+		s, _, err := FindVersionFile(dir)
+		if err != nil || s.Version.String() != "21" {
+			t.Errorf("%s: %+v, %v", name, s, err)
+		}
+	}
+}
