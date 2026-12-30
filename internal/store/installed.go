@@ -86,7 +86,13 @@ func readDirs(dir string) ([]string, error) {
 	}
 	var names []string
 	for _, e := range entries {
-		if e.IsDir() {
+		isDir := e.IsDir()
+		// A junction is not reported as a folder, but it can be a linked JDK.
+		if !isDir && !e.Type().IsRegular() {
+			info, err := os.Stat(filepath.Join(dir, e.Name()))
+			isDir = err == nil && info.IsDir()
+		}
+		if isDir {
 			names = append(names, e.Name())
 		}
 	}
@@ -105,29 +111,48 @@ func IsDefault(root string, jdk Installed) bool {
 	return err == nil && os.SameFile(target, dir)
 }
 
+// LeftoverError means that the version was removed, but not everything around
+// it could be cleaned up.
+type LeftoverError struct{ Err error }
+
+func (e *LeftoverError) Error() string { return "cleaning up: " + e.Err.Error() }
+
+func (e *LeftoverError) Unwrap() error { return e.Err }
+
+var removeAll = os.RemoveAll // replaced by tests
+
 // Remove deletes an installed JDK, and the default junction if it pointed to it.
+// A *LeftoverError is returned when the JDK is gone despite the error.
 func Remove(root string, jdk Installed) error {
 	wasDefault := IsDefault(root, jdk)
+	dir := Dir(root, jdk.Distro, jdk.Version)
+	gone := fmt.Errorf("%s@%s is not installed; was it just removed?", jdk.Distro, jdk.Version)
+	if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+		return gone
+	}
 
 	// The folder is moved away first: Windows refuses that while a program is
-	// running from it, and so no version is ever left half deleted.
-	tmp := filepath.Join(root, "tmp")
-	if err := os.MkdirAll(tmp, fs.ModePerm); err != nil {
-		return err
-	}
-	trash, err := os.MkdirTemp(tmp, "remove-*")
+	// running from it, and so no version is ever left half deleted. It stays
+	// next to where it was, so that it never has to cross disks.
+	trash, err := os.MkdirTemp(filepath.Dir(dir), TempPrefix+"remove-*")
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(trash)
-	if err := Rename(Dir(root, jdk.Distro, jdk.Version), filepath.Join(trash, "jdk")); err != nil {
+	if err := Rename(dir, filepath.Join(trash, "jdk")); err != nil {
+		os.Remove(trash)
+		if errors.Is(err, fs.ErrNotExist) {
+			return gone
+		}
 		return fmt.Errorf("cannot remove %s@%s, is it in use? %w", jdk.Distro, jdk.Version, err)
 	}
 
+	var leftovers []error
 	if wasDefault {
-		if err := os.Remove(defaultLink(root)); err != nil {
-			return err
-		}
+		leftovers = append(leftovers, os.Remove(defaultLink(root)))
 	}
-	return os.RemoveAll(trash)
+	leftovers = append(leftovers, removeAll(trash))
+	if err := errors.Join(leftovers...); err != nil {
+		return &LeftoverError{err}
+	}
+	return nil
 }
