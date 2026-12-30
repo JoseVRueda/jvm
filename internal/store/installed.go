@@ -22,6 +22,7 @@ type Installed struct {
 	Distro  string
 	Version spec.Version
 	LTS     bool
+	Broken  bool // a link to a folder that no longer exists
 }
 
 type metadata struct {
@@ -66,6 +67,8 @@ func List(root string) ([]Installed, error) {
 			continue
 		}
 		jdk := Installed{Distro: filepath.Base(filepath.Dir(dir)), Version: version}
+		_, statErr := os.Stat(dir)
+		jdk.Broken = errors.Is(statErr, fs.ErrNotExist)
 		var m metadata
 		if data, err := os.ReadFile(filepath.Join(dir, metadataFile)); err == nil && json.Unmarshal(data, &m) == nil {
 			jdk.LTS = m.LTS
@@ -90,7 +93,8 @@ func readDirs(dir string) ([]string, error) {
 		// A junction is not reported as a folder, but it can be a linked JDK.
 		if !isDir && !e.Type().IsRegular() {
 			info, err := os.Stat(filepath.Join(dir, e.Name()))
-			isDir = err == nil && info.IsDir()
+			// A link to nothing is listed too, so that it can be removed.
+			isDir = err == nil && info.IsDir() || errors.Is(err, fs.ErrNotExist)
 		}
 		if isDir {
 			names = append(names, e.Name())

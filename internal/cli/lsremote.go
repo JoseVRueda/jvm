@@ -137,7 +137,7 @@ func installedVersions(distro string) (map[string]bool, error) {
 	}
 	versions := map[string]bool{}
 	for _, jdk := range installed {
-		if jdk.Distro == distro {
+		if jdk.Distro == distro && !jdk.Broken {
 			versions[jdk.Version.String()] = true
 		}
 	}

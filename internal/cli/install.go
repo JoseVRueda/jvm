@@ -75,6 +75,10 @@ func installSpec(cmd *cobra.Command, wanted spec.Spec, allowUnverified bool) err
 		fmt.Fprintf(cmd.OutOrStdout(), "%s is already installed\n", name)
 		return nil
 	}
+	// Something is there, but it leads nowhere.
+	if _, err := os.Lstat(dest); err == nil {
+		return fmt.Errorf("%s is a link to a folder that no longer exists; remove it with: jvm uninstall %s", name, name)
+	}
 
 	download, err := client.Details(cmd.Context(), found.ID)
 	if err != nil {

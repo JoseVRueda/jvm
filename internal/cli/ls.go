@@ -36,6 +36,9 @@ func lsCommand() *cobra.Command {
 				if jdk.LTS {
 					note = "LTS"
 				}
+				if jdk.Broken {
+					note = "broken link"
+				}
 				line := fmt.Sprintf("  %-*s  %s", width, name(jdk), note)
 				fmt.Fprintln(cmd.OutOrStdout(), strings.TrimRight(line, " "))
 			}
