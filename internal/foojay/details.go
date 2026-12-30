@@ -17,7 +17,7 @@ type Download struct {
 
 // Details returns the download of a package.
 func (c *Client) Details(ctx context.Context, id string) (Download, error) {
-	result, err := get[Download](ctx, c, "/ids/"+url.PathEscape(id), nil)
+	result, err := fetch[Download](ctx, c, "/ids/"+url.PathEscape(id), nil, false)
 	if err != nil {
 		return Download{}, err
 	}

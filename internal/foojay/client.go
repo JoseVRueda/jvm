@@ -42,6 +42,11 @@ func (e apiError) Error() string { return "Foojay API: " + e.message }
 // get returns the "result" array of an endpoint. A cached copy is used while
 // it is fresh, and also when the server cannot be reached.
 func get[T any](ctx context.Context, c *Client, path string, query url.Values) ([]T, error) {
+	return fetch[T](ctx, c, path, query, true)
+}
+
+// fetch is get with the choice of whether an expired copy may be used.
+func fetch[T any](ctx context.Context, c *Client, path string, query url.Values, useExpired bool) ([]T, error) {
 	address := c.BaseURL + path + "?" + query.Encode()
 	sum := sha256.Sum256([]byte(address))
 	file := filepath.Join(c.CacheDir, hex.EncodeToString(sum[:])+".json")
@@ -58,7 +63,7 @@ func get[T any](ctx context.Context, c *Client, path string, query url.Values) (
 	}
 	if err != nil {
 		var rejected apiError
-		if cacheErr != nil || errors.As(err, &rejected) || ctx.Err() != nil {
+		if !useExpired || cacheErr != nil || errors.As(err, &rejected) || ctx.Err() != nil {
 			return nil, err
 		}
 		c.warn(fmt.Sprintf("using the catalog cached on %s: %v", modified.Format("2006-01-02 15:04"), err))
