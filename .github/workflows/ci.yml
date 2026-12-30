@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Check formatting
+        run: |
+          $files = gofmt -l .
+          if ($files) { $files; exit 1 }
+      - run: go vet ./...
+      - run: go test ./...
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: go build -trimpath -ldflags "-s -w" -o jvm.exe .
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+      - name: Write checksum
+        run: |
+          $hash = (Get-FileHash jvm.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  jvm.exe" | Set-Content jvm.exe.sha256
+      - name: Publish release
+        run: gh release create $env:GITHUB_REF_NAME jvm.exe jvm.exe.sha256 --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
