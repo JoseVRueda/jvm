@@ -76,7 +76,7 @@ func list(cmd *cobra.Command, filter *spec.Spec, options listOptions) error {
 	}
 	installed, err := installedVersions(distro)
 	if err != nil {
-		return err
+		warn(cmd, "cannot tell which versions are installed: "+err.Error())
 	}
 	printPackages(cmd.OutOrStdout(), rows, latestLTS(packages), installed)
 	return nil

@@ -62,7 +62,6 @@ func request(t *testing.T, url string) Request {
 	return Request{
 		URL:         url,
 		DownloadDir: filepath.Join(root, "cache", "downloads"),
-		TempDir:     filepath.Join(root, "tmp"),
 		Dest:        filepath.Join(root, "versions", "temurin", "21"),
 	}
 }
@@ -70,10 +69,12 @@ func request(t *testing.T, url string) Request {
 // leftovers lists the files that a finished install must not leave behind.
 func leftovers(r Request) []string {
 	var found []string
-	for _, dir := range []string{r.DownloadDir, r.TempDir} {
+	for _, dir := range []string{r.DownloadDir, filepath.Dir(r.Dest)} {
 		entries, _ := os.ReadDir(dir)
 		for _, e := range entries {
-			found = append(found, e.Name())
+			if dir == r.DownloadDir || strings.HasPrefix(e.Name(), ".tmp-") {
+				found = append(found, e.Name())
+			}
 		}
 	}
 	return found
@@ -164,7 +165,7 @@ func TestInstallFailsCleanly(t *testing.T) {
 		if got := leftovers(r); got != nil {
 			t.Errorf("%s: left %v", name, got)
 		}
-		escaped := filepath.Join(filepath.Dir(r.TempDir), "escaped")
+		escaped := filepath.Join(filepath.Dir(r.Dest), "escaped")
 		if _, err := os.Stat(escaped); err == nil {
 			t.Errorf("%s: wrote outside the destination", name)
 		}

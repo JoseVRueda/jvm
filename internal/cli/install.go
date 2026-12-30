@@ -52,6 +52,7 @@ func installSpec(cmd *cobra.Command, wanted spec.Spec, allowUnverified bool) err
 	if err != nil {
 		return err
 	}
+	store.Clean(root)
 	client, err := newClient(cmd)
 	if err != nil {
 		return err
@@ -86,7 +87,6 @@ func installSpec(cmd *cobra.Command, wanted spec.Spec, allowUnverified bool) err
 		ChecksumURI:     download.ChecksumURI,
 		AllowUnverified: allowUnverified,
 		DownloadDir:     filepath.Join(root, "cache", "downloads"),
-		TempDir:         filepath.Join(root, "tmp"),
 		Dest:            dest,
 		Finish:          func(dir string) error { return store.WriteMetadata(dir, found.LTS) },
 	}
@@ -96,7 +96,12 @@ func installSpec(cmd *cobra.Command, wanted spec.Spec, allowUnverified bool) err
 		}
 		fmt.Fprintf(cmd.ErrOrStderr(), "Downloading %s...\n", name)
 	}
-	if err := install.Install(cmd.Context(), request); err != nil {
+	err = install.Install(cmd.Context(), request)
+	if errors.Is(err, install.ErrAlreadyInstalled) {
+		fmt.Fprintf(cmd.OutOrStdout(), "%s is already installed\n", name)
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Installed %s\n", name)

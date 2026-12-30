@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"syscall"
 
 	"github.com/spf13/cobra"
 
@@ -31,8 +32,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 
-	// Ctrl+C cancels the context, so an install can clean up after itself.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	// Ctrl+C or closing the window cancels the context, so an install can clean
+	// up after itself.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := root.ExecuteContext(ctx); err != nil {
 		fmt.Fprintf(stderr, "jvm: %v\n", err)
@@ -50,8 +52,10 @@ func newClient(cmd *cobra.Command) (*foojay.Client, error) {
 	return &foojay.Client{
 		BaseURL:  cmp.Or(os.Getenv("JVM_API_URL"), foojay.DefaultBaseURL),
 		CacheDir: filepath.Join(root, "cache", "catalog"),
-		Warn: func(message string) {
-			fmt.Fprintf(cmd.ErrOrStderr(), "jvm: warning: %s\n", message)
-		},
+		Warn:     func(message string) { warn(cmd, message) },
 	}, nil
+}
+
+func warn(cmd *cobra.Command, message string) {
+	fmt.Fprintf(cmd.ErrOrStderr(), "jvm: warning: %s\n", message)
 }

@@ -28,6 +28,7 @@ func uninstallCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			store.Clean(root)
 			jdk, err := findInstalled(root, wanted)
 			if err != nil {
 				return err
@@ -35,7 +36,12 @@ func uninstallCommand() *cobra.Command {
 			if store.IsDefault(root, jdk) && !force {
 				return fmt.Errorf("%s is the default version; use --force to remove it anyway", name(jdk))
 			}
-			if err := store.Remove(root, jdk); err != nil {
+			err = store.Remove(root, jdk)
+			var leftover *store.LeftoverError
+			switch {
+			case errors.As(err, &leftover):
+				warn(cmd, leftover.Error())
+			case err != nil:
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Uninstalled %s\n", name(jdk))
