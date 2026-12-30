@@ -12,6 +12,7 @@ import (
 
 	"github.com/JoseVRueda/jvm/internal/foojay"
 	"github.com/JoseVRueda/jvm/internal/spec"
+	"github.com/JoseVRueda/jvm/internal/store"
 )
 
 type listOptions struct {
@@ -73,18 +74,19 @@ func list(cmd *cobra.Command, filter *spec.Spec, options listOptions) error {
 	if len(rows) == 0 {
 		return errors.New("no versions of " + distro + " match")
 	}
-	printPackages(cmd.OutOrStdout(), rows, latestLTS(packages))
+	installed, err := installedVersions(distro)
+	if err != nil {
+		return err
+	}
+	printPackages(cmd.OutOrStdout(), rows, latestLTS(packages), installed)
 	return nil
 }
 
 // selectPackages filters packages, which are sorted from newest to oldest.
 func selectPackages(packages []foojay.Package, filter *spec.Spec, options listOptions) []foojay.Package {
-	candidates := make([]spec.Candidate, len(packages))
-	for i, p := range packages {
-		candidates[i] = spec.Candidate{Version: p.Version, LTS: p.LTS}
-	}
+	all := candidates(packages)
 	if filter != nil && filter.Alias != spec.NoAlias {
-		i, ok := filter.Resolve(candidates)
+		i, ok := filter.Resolve(all)
 		if !ok || options.ltsOnly && !packages[i].LTS {
 			return nil
 		}
@@ -93,7 +95,7 @@ func selectPackages(packages []foojay.Package, filter *spec.Spec, options listOp
 
 	var rows []foojay.Package
 	for i, p := range packages {
-		if options.ltsOnly && !p.LTS || filter != nil && !filter.Matches(candidates[i]) {
+		if options.ltsOnly && !p.LTS || filter != nil && !filter.Matches(all[i]) {
 			continue
 		}
 		rows = append(rows, p)
@@ -115,7 +117,34 @@ func latestLTS(packages []foojay.Package) int {
 	return major
 }
 
-func printPackages(out io.Writer, packages []foojay.Package, latestLTSMajor int) {
+func candidates(packages []foojay.Package) []spec.Candidate {
+	c := make([]spec.Candidate, len(packages))
+	for i, p := range packages {
+		c[i] = spec.Candidate{Version: p.Version, LTS: p.LTS}
+	}
+	return c
+}
+
+// installedVersions returns the versions of a distribution that are installed.
+func installedVersions(distro string) (map[string]bool, error) {
+	root, err := store.Root()
+	if err != nil {
+		return nil, err
+	}
+	installed, err := store.List(root)
+	if err != nil {
+		return nil, err
+	}
+	versions := map[string]bool{}
+	for _, jdk := range installed {
+		if jdk.Distro == distro {
+			versions[jdk.Version.String()] = true
+		}
+	}
+	return versions, nil
+}
+
+func printPackages(out io.Writer, packages []foojay.Package, latestLTSMajor int, installed map[string]bool) {
 	width := 0
 	for _, p := range packages {
 		width = max(width, len(p.Version.String()))
@@ -127,6 +156,10 @@ func printPackages(out io.Writer, packages []foojay.Package, latestLTSMajor int)
 			if p.Major == latestLTSMajor {
 				note = "LTS (latest)"
 			}
+		}
+		if installed[p.Version.String()] {
+			// "LTS (latest)" is the widest note.
+			note = fmt.Sprintf("%-12s  installed", note)
 		}
 		line := fmt.Sprintf("  %2d  %-*s  %s", p.Major, width, p.Version, note)
 		fmt.Fprintln(out, strings.TrimRight(line, " "))

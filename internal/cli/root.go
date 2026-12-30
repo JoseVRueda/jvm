@@ -3,9 +3,11 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 
 	"github.com/spf13/cobra"
@@ -23,12 +25,16 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		SilenceErrors:     true,
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
-	root.AddCommand(distrosCommand(), lsRemoteCommand(), ltsCommand())
+	root.AddCommand(distrosCommand(), lsRemoteCommand(), ltsCommand(),
+		installCommand(), lsCommand(), uninstallCommand())
 	root.SetArgs(args)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 
-	if err := root.Execute(); err != nil {
+	// Ctrl+C cancels the context, so an install can clean up after itself.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if err := root.ExecuteContext(ctx); err != nil {
 		fmt.Fprintf(stderr, "jvm: %v\n", err)
 		return 1
 	}
