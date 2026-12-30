@@ -14,7 +14,7 @@ switch between them per terminal, and pin a version per project.
    it in a folder of its own, for example `%LOCALAPPDATA%\Programs\jvm`.
 2. Add that folder to your `Path`: search Windows for *Edit environment
    variables for your account*.
-3. Open a new terminal and run `jvm --help`.
+3. Open a new terminal and run `jvm --version`.
 
 The executable is not signed, so Windows SmartScreen may warn about it. Each
 release includes `jvm.exe.sha256`; compare it with
@@ -148,3 +148,7 @@ gofmt -l .
 
 Pushing a tag such as `v0.1.0` runs the tests and publishes a release with
 `jvm.exe`.
+
+## License
+
+[MIT](LICENSE)
