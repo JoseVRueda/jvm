@@ -125,10 +125,20 @@ func Install(ctx context.Context, r Request) error {
 		return err
 	}
 	defer os.RemoveAll(temp)
-	if err := extract(ctx, archive, temp, cmp.Or(r.MaxSize, defaultMaxSize), cmp.Or(r.MaxFiles, defaultMaxFiles)); err != nil {
+	lock, err := store.Lock(temp)
+	if err != nil {
 		return err
 	}
-	home, err := javaHome(temp)
+	defer lock.Close() // before the folder is removed
+	// Apart from the lock, which stays open while the JDK is moved.
+	files := filepath.Join(temp, "files")
+	if err := os.Mkdir(files, 0o755); err != nil {
+		return err
+	}
+	if err := extract(ctx, archive, files, cmp.Or(r.MaxSize, defaultMaxSize), cmp.Or(r.MaxFiles, defaultMaxFiles)); err != nil {
+		return err
+	}
+	home, err := javaHome(files)
 	if err != nil {
 		return err
 	}

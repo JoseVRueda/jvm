@@ -1,6 +1,9 @@
 package store
 
 import (
+	"errors"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +16,22 @@ const TempPrefix = ".tmp-"
 
 // staleAge is far longer than extracting or deleting a JDK takes.
 const staleAge = time.Hour
+
+// lockName is the file that marks a work folder as being in use.
+const lockName = ".lock"
+
+// Lock marks a work folder as in use until the result is closed. Windows does
+// not let an open file be removed, so Clean can tell, and the mark goes away by
+// itself if the process dies.
+func Lock(dir string) (io.Closer, error) {
+	return os.Create(filepath.Join(dir, lockName))
+}
+
+// abandoned reports whether nothing holds the lock of a work folder.
+func abandoned(dir string) bool {
+	err := os.Remove(filepath.Join(dir, lockName))
+	return err == nil || errors.Is(err, fs.ErrNotExist)
+}
 
 // Clean removes what a killed process left behind. It does its best: whatever
 // cannot be removed now is tried again the next time.
@@ -37,7 +56,9 @@ func Clean(root string) {
 	for _, distro := range distros {
 		entries, _ := os.ReadDir(filepath.Join(versions, distro))
 		for _, e := range entries {
-			if strings.HasPrefix(e.Name(), TempPrefix) {
+			// The age alone is not enough for an install: the PC may have
+			// been asleep in the middle of it.
+			if strings.HasPrefix(e.Name(), TempPrefix) && (!e.IsDir() || abandoned(filepath.Join(versions, distro, e.Name()))) {
 				remove(filepath.Join(versions, distro, e.Name()))
 			}
 		}

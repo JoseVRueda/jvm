@@ -103,8 +103,7 @@ func TestInstallLimitsWhatItExtracts(t *testing.T) {
 	}
 }
 
-// Extracting next to the destination keeps the final rename on one disk, even
-// when the versions folder is a junction to another one.
+// Extracting next to the destination keeps the final rename on one disk.
 func TestInstallExtractsNextToTheDestination(t *testing.T) {
 	jdk := zipFile(t, "bin/java.exe")
 	r := request(t, serve(t, map[string][]byte{"/jdk.zip": jdk})+"/jdk.zip")
@@ -115,7 +114,8 @@ func TestInstallExtractsNextToTheDestination(t *testing.T) {
 	if err := Install(context.Background(), r); err != nil {
 		t.Fatal(err)
 	}
-	if filepath.Dir(extracted) != filepath.Dir(r.Dest) || !strings.HasPrefix(filepath.Base(extracted), ".tmp-") {
+	inside, err := filepath.Rel(filepath.Dir(r.Dest), extracted)
+	if err != nil || !strings.HasPrefix(inside, ".tmp-") {
 		t.Errorf("extracted to %s, dest %s", extracted, r.Dest)
 	}
 }
