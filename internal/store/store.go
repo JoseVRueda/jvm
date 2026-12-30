@@ -7,10 +7,11 @@ import (
 	"path/filepath"
 )
 
-// Root returns the jvm folder: JVM_DIR if set, else %LOCALAPPDATA%\jvm.
+// Root returns the full path of the jvm folder: JVM_DIR if set, else
+// %LOCALAPPDATA%\jvm.
 func Root() (string, error) {
 	if dir := os.Getenv("JVM_DIR"); dir != "" {
-		return dir, nil
+		return filepath.Abs(dir)
 	}
 	local := os.Getenv("LOCALAPPDATA")
 	if local == "" {
